@@ -44,20 +44,20 @@ _start:
     ; TODO: solicitar e ler nome do arquivo de entrada (FEITO)
     ; TODO: solicitar e ler nome do arquivo de saída (FEITO)
     ; TODO: abrir arquivos usando abre_arquivo (FEITO)
-    ; TODO: loop de leitura byte a byte
+    ; TODO: loop de leitura byte a byte (FEITO)
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes (FEITO)
-    ; TODO: combinar bits para reconstruir o code point
-    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    ; TODO: fechar os arquivos e encerrar com sys_exit
+    ; TODO: combinar bits para reconstruir o code point (FEITO)
+    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo (FEITO)
+    ; TODO: fechar os arquivos e encerrar com sys_exit (FEITO)
 
     ; =========== ARQUIVO DE ENTRADA ===========
     mov rdi, msg_entrada
     mov rsi, len_msg_entrada
     call escreve_string
 
-    ; le_string(nome_entrada, 256)
+    ; le_string(nome_entrada, 255)
     mov rdi, nome_entrada
-    mov rsi, 256
+    mov rsi, 255            ; le apenas 255 para garantir que o \0 sera inserido no final
     call le_string
 
     ; =========== ARQUIVO DE SAIDA ===========
@@ -65,9 +65,9 @@ _start:
     mov rsi, len_msg_saida
     call escreve_string
 
-    ; le_string(nome_saida, 256)
+    ; le_string(nome_saida, 255)
     mov rdi, nome_saida
-    mov rsi, 256
+    mov rsi, 255            ; le apenas 255 para garantir que o \0 sera inserido no final
     call le_string
 
     ; =========== ABRINDO ARQUIVOS ===========
@@ -117,16 +117,44 @@ _start:
             jmp .gera_string
         
         .dois_bytes:
-            ; formato: 110xxxxx 10xxxxxx
-            jmp fim_loop_leitura
+            ; formato: 110xxxxx mascara 0x1F e le mais um byte
+	    movzx rbx, byte [byte_arq]
+	    and rbx, 0x1F
+	    mov r12, 1
+            jmp .le_continuacao
         
         .tres_bytes:
-            ; formato: 1110xxxx 10xxxxxx 10xxxxxx
-            jmp fim_loop_leitura
+            ; formato: 1110xxxx mascara 0x0F e le mais dois bytes
+	    movzx rbx, byte [byte_arq]
+	    and rbx, 0x0F
+	    mov r12, 2
+            jmp .le_continuacao
         
         .quatro_bytes:
-            ; formato: 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
-            jmp fim_loop_leitura
+            ; formato: 11110xxx mascara 0x07 e le mais tres bytes
+	    movzx rbx, byte [byte_arq]
+	    and rbx, 0x07
+	    mov r12, 3
+            jmp .le_continuacao
+
+	.le_continuacao:
+	    mov rdi, [descr_entrada]
+	    mov rsi, byte_arq
+	    call le_byte_arquivo
+
+	    test rax, rax 
+	    jz fim_loop_leitura
+
+	    movzx rax, byte [byte_arq]
+	    and rax, 0x3F	; isolando os 6 bits de dados 10xxxxxx
+	    shl rbx, 6          ; abre espaco para os 6 bits
+	    or rbx, rax         ; junta no code point
+
+	    dec r12
+	    jnz .le_continuacao
+
+	    mov [code_point], rbx
+	    jmp .gera_string
         
         .gera_string:
             mov rdi, rbx
@@ -141,8 +169,13 @@ _start:
             jmp .loop_leitura
     
     fim_loop_leitura:
+	mov rdi, [descr_entrada]
+	call fecha_arquivo
 
-    jmp fim_programa
+	mov rdi, [descr_saida]
+	call fecha_arquivo
+
+	jmp fim_programa
     
 
 ;========== FUNÇAO escreve_string ==========
@@ -217,21 +250,21 @@ _start:
 ; Saida:   rax: número de bytes gravados
     grava_string_arquivo:
         mov rdx, 0              ; rdi = comprimento da string
-        lea r8, [rsi + 15]
+        mov r8, rsi
         .loop
-            cmp [r8], 0x0A     ; char = \n?
             inc rdx
+            cmp byte [r8], 0x0A     ; char = \n?
+	    je .escreve
             inc r8
-            je .loop
-        
-        inc rdx
+            jmp .loop
 
-        mov rax, 1      ; sys_write
-                        ; rdi: descritor_arquivo
-                        ; rsi: buffer
-                        ; rdx: len_buffer
-        syscall
-
+	.escreve:
+            mov rax, 1      ; sys_write
+                            ; rdi: descritor_arquivo
+                            ; rsi: buffer
+                            ; rdx: len_buffer
+            syscall
+	
         test rax, rax   ; rax < 0?
         js erro         ; sim: jump erro
 
