@@ -51,44 +51,49 @@ _start:
     ; TODO: fechar os arquivos e encerrar com sys_exit (FEITO)
 
     ; =========== ARQUIVO DE ENTRADA ===========
-    mov rdi, msg_entrada
-    mov rsi, len_msg_entrada
+    push msg_entrada
     call escreve_string
+    add rsp, 8
 
     ; le_string(nome_entrada, 255)
-    mov rdi, nome_entrada
-    mov rsi, 255            ; le apenas 255 para garantir que o \0 sera inserido no final
+    push qword 255          ; le apenas 255 para garantir que o \0 sera inserido no final
+    push nome_entrada
     call le_string
+    add rsp, 16
 
     ; =========== ARQUIVO DE SAIDA ===========
-    mov rdi, msg_saida
-    mov rsi, len_msg_saida
+    push msg_saida
     call escreve_string
+    add rsp, 8
 
     ; le_string(nome_saida, 255)
-    mov rdi, nome_saida
-    mov rsi, 255            ; le apenas 255 para garantir que o \0 sera inserido no final
+    push qword 255          ; le apenas 255 para garantir que o \0 sera inserido no final
+    push nome_saida
     call le_string
+    add rsp, 16
 
     ; =========== ABRINDO ARQUIVOS ===========
     ; entrada
-    mov rdi, nome_entrada
-    mov rsi, 0              ; 0: modo leitura
+    push qword 0            ; 2 parametro - 0: modo leitura
+    push nome_entrada	    ; 1 parametro
     call abre_arquivo
+    add rsp, 16
     mov [descr_entrada], rax
 
     ; saida
-    mov rdi, nome_saida
-    mov rsi, 577            ; 577: modo escrita
+    push qword 577          ; 2 parametro - 577: modo escrita
+    push nome_saida	    ; 1 parametro
     call abre_arquivo
+    add rsp, 16
     mov [descr_saida], rax
 
     ; =========== LOOP DE LEITURA ===========
 
     .loop_leitura:
-        mov rdi, [descr_entrada]
-        mov rsi, byte_arq
+	push byte_arq		     ; 2 parametro
+	push qword [descr_entrada]   ; 1 parametro
         call le_byte_arquivo
+	add rsp, 16
 
         test rax, rax           ; read não leu nada?
         jz fim_loop_leitura     ; sim: fim do loop
@@ -138,9 +143,10 @@ _start:
             jmp .le_continuacao
 
 	.le_continuacao:
-	    mov rdi, [descr_entrada]
-	    mov rsi, byte_arq
-	    call le_byte_arquivo
+    	    push byte_arq		 ; 2 parametro
+	    push qword [descr_entrada]   ; 1 parametro
+            call le_byte_arquivo
+	    add rsp, 16
 
 	    test rax, rax 
 	    jz fim_loop_leitura
@@ -157,23 +163,26 @@ _start:
 	    jmp .gera_string
         
         .gera_string:
-            mov rdi, rbx
-            mov rsi, buffer_hex
+	    push buffer_hex	; 2 parametro
+	    push rbx            ; 1 parametro
             call gera_string_hexadecimal
-            ; rdx <- ponteiro para o inicio da string
+	    add rsp, 16
 
-            mov rdi, [descr_saida]
-            mov rsi, rdx
+	    push rdx      ; 2 parametro
+	    push qword [descr_saida]	 ; 1 parametro
             call grava_string_arquivo
-
+	    add rsp, 16
+	
             jmp .loop_leitura
     
     fim_loop_leitura:
-	mov rdi, [descr_entrada]
+	push qword [descr_entrada]   ; 1 parametro
 	call fecha_arquivo
+	add rsp, 8
 
-	mov rdi, [descr_saida]
+	push qword [descr_saida]   ; 1 parametro
 	call fecha_arquivo
+	add rsp, 8
 
 	jmp fim_programa
     
@@ -181,34 +190,48 @@ _start:
 ;========== FUNÇAO escreve_string ==========
 ; Printa uma mensagem no stdout
 ;
-; Entrada: rdi: msg
-;          rsi: len_msg
+; Entrada: rbp + 16: msg
 ;
 ; Saida:   rax: número de bytes escritos
     escreve_string:
-        mov rdx, rsi    ; len_msg -> rdx
-        mov rsi, rdi    ; msg -> rsi
-        mov rax, 1      ; sys_write
-        mov rdi, 1      ; stdout
-        syscall
+	push rbp
+	mov rbp, rsp
+	
+        mov rsi, [rbp + 16]    ; msg -> rsi
+	xor rdx, rdx	       ; contador de tamanho
+
+	.loop:
+	    cmp byte [rsi + rdx], 0
+	    je .escreve
+	    inc rdx
+	    jmp .loop
+
+	.escreve:
+            mov rax, 1      ; sys_write
+            mov rdi, 1      ; stdout
+            syscall
 
         test rax, rax   ; rax < 0?
         js erro         ; sim: jump erro
 
+	pop rbp
         ret
 
 ;========== FUNÇAO le_string ==========
 ; Lê string do stdin até que seja lido ENTER ou atingir o limite do buffer.
 ;
-; Entrada: rdi: buffer
-;          rsi: len_buffer
+; Entrada: rbp + 16: buffer
+;          rbp + 24: len_buffer
 ;
 ; Saida:   rax: string lida terminada em NUL
     le_string:
-        mov rdx, rsi    ; len_buffer -> rdx
-        mov rsi, rdi    ; buffer -> rsi
-        mov rax, 0      ; sys_read
-        mov rdi, 0      ; stdin
+	push rbp
+	mov rbp, rsp
+
+        mov rax, 0             ; sys_read
+        mov rdi, 0             ; stdin
+        mov rsi, [rbp + 16]    ; buffer -> rsi
+        mov rdx, [rbp + 24]    ; len_buffer -> rdx
         syscall
 
         test rax, rax   ; rax <= 0?
@@ -222,36 +245,48 @@ _start:
         jmp .fim
 
         .fim:
+	    pop rbp
             ret
 
 ;========== FUNÇAO le_byte_arquivo ==========
 ; Lê um byte do arquivo provido para o buffer.
 ;
-; Entrada: rdi: descritor_arquivo
-;          rsi: byte_arq
+; Entrada: rbp + 16: descritor_arquivo
+;          rbp + 24: byte_arq
 ;
 ; Saida:   rax: número de bytes lidos: 1 se sucesso, 0 se o arquivo acabou.
     le_byte_arquivo:
-        mov rax, 0    ; sys_read
-        mov rdx, 1    ; ler 1 byte
+	push rbp
+	mov rbp, rsp
+	
+        mov rax, 0            ; sys_read
+	mov rdi, [rbp + 16]   ; 1 parametro
+	mov rsi, [rbp + 24]   ; 2 parametro
+        mov rdx, 1            ; ler 1 byte
         syscall
 
         test rax, rax    ; rax < 0?
         js erro
 
+	pop rbp
         ret
 
 ;========== FUNÇAO grava_string_arquivo ==========
 ; Grava uma string terminada em LF, NUL num arquivo, mas apenas até o LF.
 ;
-; Entrada: rdi: descritor_arquivo
-;          rsi: buffer
+; Entrada: rbp + 16: descritor_arquivo
+;          rbp + 24: buffer
 ;
 ; Saida:   rax: número de bytes gravados
-    grava_string_arquivo:
-        mov rdx, 0              ; rdi = comprimento da string
+grava_string_arquivo:
+	push rbp
+	mov rbp, rsp
+
+	mov rdi, [rbp + 16]
+	mov rsi, [rbp + 24]
+        mov rdx, 0              ; rdx = comprimento da string
         mov r8, rsi
-        .loop
+        .loop:
             inc rdx
             cmp byte [r8], 0x0A     ; char = \n?
 	    je .escreve
@@ -268,20 +303,23 @@ _start:
         test rax, rax   ; rax < 0?
         js erro         ; sim: jump erro
 
+	pop rbp
         ret
 
 ;========== FUNÇAO gera_string_hexadecimal ==========
 ; Dado um code_point (8 bytes), gera a string hexadecimal correspondente no buffer
 ;
-; Entrada: rdi: code_point
-;          rsi: buffer
+; Entrada: rbp + 16: code_point
+;          rbp + 24: buffer
 ;
 ; Saida:   rax: tamanho da string em bytes
 ;          rdx: ponteiro para o inicio da string no buffer
     gera_string_hexadecimal:
-        ; por convenção, rbx é um registrador de uso global, então salvamos seu valor
-        push rbx
+	push rbp
+	mov rbp, rsp
+        push rbx       ; por convenção, rbx é um registrador de uso global, então salvamos seu valor
 
+	mov rsi, [rbp + 24]
         lea r8, [rsi + 15]      ; r8 = ponteiro para o último byte do buffer
         mov byte [r8], 0        ; NUL no fim
         dec r8                  ; próximo char
@@ -291,7 +329,7 @@ _start:
         ; rdx: hex_digits
 
         mov rdx, hex_digits
-        mov rbx, rdi
+        mov rbx, [rbp + 16]
 
         ; sufixo \n
         mov byte [r8], 0x0A
@@ -321,39 +359,50 @@ _start:
 
         ; retornando o valor de rbx
         pop rbx
-
+	pop rbp
         ret
 
 ;========== FUNÇAO abre_arquivo ==========
 ; Abre um arquivo com sys_open com configurações padrão, retornando o descritor
 ;
-; Entrada: rdi: endereço do nome do arquivo
-;          rsi: movo de abertura (0: leitura, 577: escrita, criação e truncamento)
+; Entrada: rbp + 16: endereço do nome do arquivo
+;          rbp + 24: movo de abertura (0: leitura, 577: escrita, criação e truncamento)
 ;
 ; Saida:   rax: file descriptor
     abre_arquivo:
-        mov rax, 2      ; syscall: open
-        mov rdx, 438    ; permissoes
+	push rbp
+	mov rbp, rsp
+	
+        mov rax, 2            ; syscall: open
+	mov rdi, [rbp + 16]   ; 1 parametro
+	mov rsi, [rbp + 24]   ; 2 parametro
+        mov rdx, 438          ; permissoes
         syscall
 
         test rax, rax   ; rax < 0?
         js erro         ; sim: jump erro
 
+	pop rbp
         ret
 
 ;========== FUNÇAO fecha_arquivo ==========
 ; Fecha um arquivo com sys_close
 ;
-; Entrada: rdi: file descriptor
+; Entrada: rbp + 16: file descriptor
 ;
 ; Saida:   rax: 0
     fecha_arquivo:
-        mov rax, 3      ; syscall: close
+	push rbp
+	mov rbp, rsp
+	
+        mov rax, 3            ; syscall: close
+	mov rdi, [rbp + 16]   ; 1 parametro
         syscall
 
         test rax, rax   ; rax < 0?
         js erro         ; sim: jump erro
 
+	pop rbp
         ret
 
     erro:
