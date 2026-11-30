@@ -49,11 +49,21 @@ _start:
     mov rax, 0
     mov rdi, 0
     mov rsi, nome_entrada
-    mov rdx, 256
+    mov rdx, 255
     syscall
 
     test rax, rax   ; rax < 0?
     js erro         ; sim: jump erro
+
+    cmp rax, 0
+    je .coloca_nul_entrada
+    
+    cmp byte [nome_entrada + rax - 1], 10
+    jne .coloca_nul_entrada
+    dec rax
+
+    .coloca_nul_entrada:
+	mov byte [nome_entrada + rax], 0
     
     ; =========== ARQUIVO DE SAIDA ===========
     mov rdi, msg_saida
@@ -70,7 +80,28 @@ _start:
     test rax, rax   ; rax < 0?
     js erro         ; sim: jump erro
 
+    cmp rax, 0
+    je .coloca_nul_saida
+    
+    cmp byte [nome_saida + rax - 1], 10
+    jne .coloca_nul_saida
+    dec rax
 
+    .coloca_nul_saida:
+	mov byte [nome_saida + rax], 0
+
+    ;========== ABRIR ARQUIVO ==========
+    ; Entrada (somente leitura = 0)
+    mov rdi, nome_entrada
+    mov rsi, 0
+    call abre_arquivo
+    mov [descr_entrada], rax
+
+    ; Saida (escrita, criacao e abertura = 577)
+    mov rdi, nome_saida
+    mov rsi, 577
+    call abre_arquivo
+    mov [descr_saida], rax
 
     jmp fim_programa
     
