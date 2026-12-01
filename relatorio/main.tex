@@ -1,0 +1,120 @@
+\documentclass{article}
+
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage[brazil]{babel}
+\graphicspath{ {./images/} }
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{1,1,1}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+\title{\textbf{Relatório técnico: \texttt{utf\_8\_to\_hex}} \\[1em] EP 3, Técnicas de Programação 2026
+\\[1em] \url{https://github.com/luajaz/tecprog_ep_3}}
+\author{Luã Jaz Ramos Apostólico, Heitor Macedo Brazil}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+
+\clearpage
+
+\section{Problema atacado}
+Esse projeto ataca o problema de, dado um arquivo de texto Unicode, escrever em outro arquivo o código hexadecimal do \textit{code point} de cada caractere.
+
+\section{Arquitetura}
+O programa foi inteiramente escrito no arquivo \texttt{utf\_8\_to\_hex.asm} em NASM x86-64 Linux. O fluxo de funcionamento do programa se resume em
+
+\begin{itemize}
+    \item ler os nomes dos arquivos de entrada e saída;
+    \item abrir ambos arquivos;
+    \item em um loop, ler o arquivo de entrada byte a byte;
+    \item separar em casos a depender de quantos bytes o caractere tem;
+    \item recuperar o \textit{code point} Unicode;
+    \item obter a \textit{string} hexadecimal equivalente ao \textit{code point};
+    \item escrever a \textit{string} hexadecimal no arquivo de saída com uma quebra de linha;
+    \item fechar os arquivos.
+\end{itemize}
+
+As funções implementadas foram:
+\begin{itemize}
+    \item \texttt{escreve\_string}, que printa uma mensagem no stdout;
+    \item \texttt{le\_string}, que lê uma \textit{string} do stdin até que seja lido ENTER ou seja atingido o limite do buffer;
+    \item \texttt{le\_byte\_arquivo}, que lê um byte do arquivo provido para o buffer;
+    \item \texttt{grava\_string\_arquivo}, que grava uma \textit{string} terminada em \texttt{LF}, \texttt{NUL} num arquivo, mas apenas até o \texttt{LF};
+    \item \texttt{gera\_string\_hexadecimal}, que dado um \textit{code point}, gera a \textit{string} hexadecimal correspondente no buffer;
+    \item \texttt{abre\_arquivo}, que abre um arquivo com \texttt{sys\_open} com configurações padrão, retornando o descritor;
+    \item \texttt{fecha\_arquivo}, que fecha um arquivo com \texttt{sys\_close}.
+\end{itemize}
+
+Todas as funções recebem seus argumentos na pilha.
+
+\section{Compilação}
+Foi disponibilizado um \textit{script} \texttt{build.sh} que monta, linka e executa o projeto de maneira padrão.
+
+\section{Testes}
+Foram escritos testes para os módulos 1 e 2 e para funções utilitárias, testando casos normais, assim como casos de fronteira e casos inválidos, permitindo a validação do funcionamento das funções implementadas.
+
+\section{Versionamento com Git}
+
+Foi usado um repositório simples do GitHub para manter o registro de versões do projeto. Inicialmente usamos um \textit{branch} só, mas em determinado momento foi criado outro \textit{branch} para se fazer \textit{merge} no futuro.
+
+O repositório do github se encontra público em \url{https://github.com/luajaz/tecprog_ep_3}.
+
+\section{Dificuldades encontradas}
+Dentre as dificuldades encontradas durante o projeto, destacam-se:
+\begin{itemize}
+    \item manipulação da memória em geral;
+    \item ausência de recursos costumazes da programação de alto nível, como manipulação de \textit{strings};
+    \item acertar a lógica do loop de leitura;
+    \item uso de registradores e variáveis de vários tamanhos diferentes;
+    \item manipulação bit-a-bit em geral.
+\end{itemize}
+
+\section{Contribuição dos membros}
+Luã Jaz:
+\begin{itemize}
+    \item Implementação das funções \texttt{escreve\_string}, \texttt{le\_string}, \texttt{le\_byte\_arquivo}, \texttt{grava\_string\_arquivo}, \texttt{gera\_string\_hexadecimal}, \texttt{abre\_arquivo}, \texttt{fecha\_arquivo};
+    \item estrutura básica do programa;
+    \item caso de byte único do loop de leitura;
+    \item relatório.
+\end{itemize}
+Heitor Macedo:
+\begin{itemize}
+    \item Implementação das funções \texttt{gera\_string\_hexadecimal}, \texttt{abre\_arquivo}, \texttt{fecha\_arquivo};
+    \item finalização do loop de leitura;
+    \item todos os casos de byte múltiplo, incluindo a manipulação com máscaras;
+    \item sessão de combinação os bytes lidos no \textit{code point};
+    \item alteração de todas as funções para receber parâmetros na pilha
+\end{itemize}
+\end{document}

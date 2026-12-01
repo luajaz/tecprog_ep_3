@@ -218,7 +218,7 @@ _start:
         ret
 
 ;========== FUNÇAO le_string ==========
-; Lê string do stdin até que seja lido ENTER ou atingir o limite do buffer.
+; Lê string do stdin até que seja lido ENTER ou seja atingido o limite do buffer.
 ;
 ; Entrada: rbp + 16: buffer
 ;          rbp + 24: len_buffer
